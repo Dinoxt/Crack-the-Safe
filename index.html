@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Crack the Safe</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --safe-color: #439a86;
+            --safe-dark: #2d6a5c;
+            --safe-border: #1a4037;
+            --keypad-bg: #8bbab4;
+            --keypad-border: #5a8a84;
+            --btn-blue: #93c5fd;
+            --btn-blue-dark: #60a5fa;
+            --btn-red: #ef4444;
+            --btn-red-dark: #dc2626;
+            --btn-green: #22c55e;
+            --btn-green-dark: #16a34a;
+            --screen-bg: #111827;
+            --screen-text: #06b6d4;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1e293b;
+            color: #f8fafc;
+            touch-action: manipulation; /* Prevent double-tap zoom on mobile */
+            overflow-x: hidden;
+        }
+
+        /* 3D Safe Structural Styling */
+        .safe-container {
+            perspective: 1500px;
+        }
+
+        .safe-body {
+            background-color: var(--safe-dark);
+            border: 8px solid var(--safe-border);
+            border-radius: 16px;
+            box-shadow: inset 0 0 40px rgba(0,0,0,0.5), 0 20px 25px -5px rgba(0,0,0,0.5);
+            position: relative;
+            transform-style: preserve-3d;
+        }
+
+        .safe-inside {
+            background-color: #0f172a;
+            border: 4px solid #000;
+            border-radius: 8px;
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.8);
+            background-image: radial-gradient(circle at center, #1e293b 0%, #000 100%);
+        }
+
+        .gold-bars {
+            font-size: 4rem;
+            text-shadow: 0 10px 15px rgba(0,0,0,0.7);
+            opacity: 0;
+            transition: opacity 1s ease-in-out 0.5s;
+        }
+        
+        .safe-open .gold-bars {
+            opacity: 1;
+        }
+
+        /* Door Animation and Styling */
+        .safe-door {
+            background-color: var(--safe-color);
+            border: 6px solid var(--safe-border);
+            border-radius: 12px;
+            position: absolute;
+            top: -4px; bottom: -4px; left: -4px; right: -4px;
+            transform-origin: left center;
+            transition: transform 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-style: preserve-3d;
+            box-shadow: inset 0 5px 15px rgba(255,255,255,0.2), inset 0 -5px 15px rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        .safe-open .safe-door {
+            transform: rotateY(-105deg);
+            box-shadow: 20px 0 30px rgba(0,0,0,0.5);
+        }
+
+        /* Hinges */
+        .hinge {
+            position: absolute;
+            left: -14px;
+            width: 16px;
+            height: 40px;
+            background: linear-gradient(to right, #94a3b8, #cbd5e1, #64748b);
+            border: 2px solid var(--safe-border);
+            border-radius: 8px 0 0 8px;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.5);
+            z-index: 5;
+        }
+        .hinge.top { top: 15%; }
+        .hinge.bottom { bottom: 15%; }
+
+        /* Keypad Styling */
+        .keypad-panel {
+            background-color: var(--keypad-bg);
+            border: 4px solid var(--keypad-border);
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4), inset 0 2px 5px rgba(255,255,255,0.4);
+            transform: translateZ(20px); /* Pop out slightly from door */
+        }
+
+        .screen {
+            background-color: var(--screen-bg);
+            font-family: 'Share Tech Mono', monospace;
+            color: var(--screen-text);
+            text-shadow: 0 0 5px var(--screen-text);
+            box-shadow: inset 0 4px 8px rgba(0,0,0,0.6);
+            border: 2px solid #000;
+        }
+
+        .screen.error {
+            color: #ef4444;
+            text-shadow: 0 0 5px #ef4444;
+            animation: shake 0.4s;
+        }
+
+        .screen.success {
+            color: #22c55e;
+            text-shadow: 0 0 5px #22c55e;
+        }
+
+        /* 3D Button States */
+        .btn-3d {
+            position: relative;
+            border: none;
+            border-radius: 6px;
+            font-weight: 800;
+            color: #1e293b;
+            text-shadow: 0 1px 1px rgba(255,255,255,0.4);
+            transition: all 0.1s ease;
+            user-select: none;
+            outline: none;
+        }
+        
+        .btn-blue {
+            background-color: var(--btn-blue);
+            box-shadow: 0 6px 0 var(--btn-blue-dark), 0 8px 10px rgba(0,0,0,0.3);
+        }
+        .btn-red {
+            background-color: var(--btn-red);
+            color: white;
+            text-shadow: 0 1px 1px rgba(0,0,0,0.4);
+            box-shadow: 0 6px 0 var(--btn-red-dark), 0 8px 10px rgba(0,0,0,0.3);
+        }
+        .btn-green {
+            background-color: var(--btn-green);
+            color: white;
+            text-shadow: 0 1px 1px rgba(0,0,0,0.4);
+            box-shadow: 0 6px 0 var(--btn-green-dark), 0 8px 10px rgba(0,0,0,0.3);
+        }
+
+        .btn-3d:active, .btn-3d.pressed {
+            transform: translateY(6px);
+            box-shadow: 0 0px 0 transparent, 0 2px 5px rgba(0,0,0,0.4);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-5px); }
+            40% { transform: translateX(5px); }
+            60% { transform: translateX(-5px); }
+            80% { transform: translateX(5px); }
+        }
+
+        /* Peg styling for feedback */
+        .peg {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 2px solid #475569;
+            background-color: transparent;
+        }
+        .peg.bull { background-color: #22c55e; border-color: #16a34a; box-shadow: 0 0 5px #22c55e; }
+        .peg.cow { background-color: #eab308; border-color: #ca8a04; box-shadow: 0 0 5px #eab308; }
+
+        /* Custom Scrollbar for logs */
+        .custom-scroll::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+
+        /* Modal styling */
+        .modal-overlay {
+            backdrop-filter: blur(5px);
+            background-color: rgba(15, 23, 42, 0.8);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- Header -->
+    <div class="w-full max-w-4xl flex justify-between items-center mb-6">
+        <div>
+            <h1 class="text-3xl md:text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-teal-400 to-cyan-500 tracking-tight">CRACK THE SAFE</h1>
+            <p class="text-slate-400 text-sm md:text-base mt-1">Break the 4-digit code to get the gold.</p>
+        </div>
+        <button onclick="showInstructions()" class="bg-slate-700 hover:bg-slate-600 text-white p-2 rounded-full transition-colors focus:outline-none ring-2 ring-slate-500">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+        </button>
+    </div>
+
+    <!-- Main Game Area -->
+    <div class="flex flex-col md:flex-row gap-8 w-full max-w-4xl">
+        
+        <!-- Interactive Safe -->
+        <div class="flex-1 flex justify-center items-center">
+            <div class="safe-container w-full max-w-[320px] aspect-square">
+                <!-- Safe Body -->
+                <div class="safe-body w-full h-full p-6" id="safeBody">
+                    <!-- The Inside (Hidden by door initially) -->
+                    <div class="safe-inside w-full h-full flex items-center justify-center relative overflow-hidden">
+                        <div class="gold-bars">💰👑💎</div>
+                    </div>
+                    
+                    <!-- Hinges -->
+                    <div class="hinge top"></div>
+                    <div class="hinge bottom"></div>
+
+                    <!-- The Door -->
+                    <div class="safe-door" id="safeDoor">
+                        <!-- Keypad on Door -->
+                        <div class="keypad-panel flex flex-col gap-4 w-[200px]">
+                            <!-- Digital Screen -->
+                            <div class="screen h-12 rounded flex items-center justify-end px-3 text-2xl tracking-widest" id="display">
+                                ----
+                            </div>
+
+                            <!-- Buttons Grid -->
+                            <div class="grid grid-cols-3 gap-3">
+                                <button class="btn-3d btn-blue h-12 text-xl" onclick="pressKey('1')">1</button>
+                                <button class="btn-3d btn-blue h-12 text-xl" onclick="pressKey('2')">2</button>
+                                <button class="btn-3d btn-blue h-12 text-xl" onclick="pressKey('3')">3</button>
+                                <button class="btn-3d btn-blue h-12 text-xl" onclick="pressKey('4')">4</button>
+                                <button class="btn-3d btn-blue h-12 text-xl" onclick="pressKey('5')">5</button>
+                                <button class="btn-3d btn-blue h-12 text-xl" onclick="pressKey('6')">6</button>
+                                <button class="btn-3d btn-blue h-12 text-xl" onclick="pressKey('7')">7</button>
+                                <button class="btn-3d btn-blue h-12 text-xl" onclick="pressKey('8')">8</button>
+                                <button class="btn-3d btn-blue h-12 text-xl" onclick="pressKey('9')">9</button>
+                                <button class="btn-3d btn-red h-12 text-xl flex items-center justify-center" onclick="clearInput()">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                </button>
+                                <button class="btn-3d btn-blue h-12 text-xl" onclick="pressKey('0')">0</button>
+                                <button class="btn-3d btn-green h-12 text-xl flex items-center justify-center" onclick="submitGuess()">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Feedback Log Area -->
+        <div class="flex-1 flex flex-col bg-slate-800 rounded-xl border border-slate-700 shadow-xl overflow-hidden h-[400px]">
+            <div class="bg-slate-900 p-4 border-b border-slate-700 flex justify-between items-center">
+                <h2 class="font-bold text-slate-200">System Log</h2>
+                <div class="text-xs bg-slate-800 px-2 py-1 rounded text-slate-400 font-mono" id="attemptCount">Attempts: 0</div>
+            </div>
+            
+            <div class="p-4 flex-1 overflow-y-auto custom-scroll flex flex-col gap-3" id="logContainer">
+                <div class="text-center text-slate-500 italic mt-4 text-sm" id="emptyLogMsg">
+                    Enter a 4-digit code to begin.<br>
+                    <span class="inline-block mt-2">
+                        <span class="inline-block w-3 h-3 bg-green-500 rounded-full mr-1"></span> Correct digit & place<br>
+                        <span class="inline-block w-3 h-3 bg-yellow-500 rounded-full mr-1 mt-1"></span> Correct digit, wrong place
+                    </span>
+                </div>
+                <!-- Logs will be injected here -->
+            </div>
+
+            <div class="p-4 bg-slate-900 border-t border-slate-700">
+                <button onclick="resetGame()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-semibold py-3 px-4 rounded-lg transition-colors focus:outline-none flex justify-center items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd" />
+                    </svg>
+                    Reset System
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Instructions Modal -->
+    <div id="instructionsModal" class="fixed inset-0 modal-overlay z-50 flex items-center justify-center p-4 transition-opacity duration-300">
+        <div class="bg-slate-800 rounded-2xl p-6 max-w-md w-full shadow-2xl border border-slate-600 transform scale-100 transition-transform duration-300">
+            <h2 class="text-2xl font-bold text-teal-400 mb-4 flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+                How to Play
+            </h2>
+            <div class="space-y-4 text-slate-300 text-sm leading-relaxed">
+                <p>The safe is protected by a secret <strong>4-digit code</strong>. Your mission is to crack it!</p>
+                <ul class="space-y-3">
+                    <li class="flex items-start gap-3">
+                        <span class="flex-shrink-0 w-5 h-5 mt-0.5 rounded-full bg-green-500 border border-green-600 flex items-center justify-center text-[10px] text-white font-bold">1</span>
+                        <span>Type a 4-digit number using the keypad and press the <strong class="text-green-400">Green Enter</strong> button.</span>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="flex-shrink-0 w-5 h-5 mt-0.5 rounded-full bg-green-500 border border-green-600 flex items-center justify-center text-[10px] text-white font-bold">2</span>
+                        <span>The system will give you clues based on colored pegs:</span>
+                    </li>
+                </ul>
+                
+                <div class="bg-slate-900 p-3 rounded-lg space-y-2 border border-slate-700">
+                    <div class="flex items-center gap-3">
+                        <div class="peg bull shadow-none"></div>
+                        <span class="text-green-400 font-semibold">Green Peg</span>
+                        <span class="text-xs">= Correct digit in the Correct place.</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="peg cow shadow-none"></div>
+                        <span class="text-yellow-400 font-semibold">Yellow Peg</span>
+                        <span class="text-xs">= Correct digit in the Wrong place.</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="peg shadow-none"></div>
+                        <span class="text-slate-400 font-semibold">Empty Peg</span>
+                        <span class="text-xs">= Digit is not in the code.</span>
+                    </div>
+                </div>
+                <p class="text-xs text-slate-400 italic mt-2">* Note: The order of the hint pegs does not correspond to the positions of the digits.</p>
+            </div>
+            <button onclick="hideInstructions()" class="mt-6 w-full bg-teal-600 hover:bg-teal-500 text-white font-bold py-3 px-4 rounded-lg transition-colors focus:outline-none">
+                Start Cracking
+            </button>
+        </div>
+    </div>
+
+    <!-- Message Modal (Win/Error) -->
+    <div id="msgModal" class="fixed inset-0 modal-overlay z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-800 rounded-2xl p-6 max-w-sm w-full shadow-2xl border border-slate-600 text-center flex flex-col items-center">
+            <div id="msgIcon" class="mb-4"></div>
+            <h2 id="msgTitle" class="text-2xl font-bold mb-2"></h2>
+            <p id="msgDesc" class="text-slate-300 mb-6"></p>
+            <button onclick="closeMessage()" class="bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-8 rounded-lg transition-colors focus:outline-none">
+                Continue
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- Audio System (Synthesized sounds) ---
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playTone(freq, type, duration, vol = 0.1) {
+            if (!audioCtx) initAudio();
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            oscillator.type = type;
+            oscillator.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            
+            gainNode.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + duration);
+        }
+
+        const sounds = {
+            click: () => playTone(600, 'sine', 0.1, 0.05),
+            clear: () => playTone(400, 'sine', 0.1, 0.05),
+            error: () => playTone(200, 'sine', 0.3, 0.1),
+            success: () => playTone(800, 'sine', 0.4, 0.1),
+            unlock: () => playTone(300, 'sine', 0.8, 0.1)
+        };
+
+        // --- Game State & Logic ---
+        const CODE_LENGTH = 4;
+        let secretCode = "";
+        let currentInput = "";
+        let attempts = 0;
+        let isUnlocked = false;
+        let isProcessing = false;
+
+        const displayEl = document.getElementById('display');
+        const logContainer = document.getElementById('logContainer');
+        const emptyLogMsg = document.getElementById('emptyLogMsg');
+        const attemptCountEl = document.getElementById('attemptCount');
+        const safeBody = document.getElementById('safeBody');
+
+        function generateCode() {
+            let code = "";
+            for(let i = 0; i < CODE_LENGTH; i++) {
+                code += Math.floor(Math.random() * 10).toString();
+            }
+            return code;
+        }
+
+        function updateDisplay() {
+            let displayText = currentInput.padEnd(CODE_LENGTH, '-');
+            displayEl.textContent = displayText;
+        }
+
+        function pressKey(num) {
+            initAudio(); // Ensure audio context is ready on user interaction
+            if (isUnlocked || isProcessing) return;
+            
+            if (currentInput.length < CODE_LENGTH) {
+                currentInput += num;
+                updateDisplay();
+                sounds.click();
+            } else {
+                // Full, give an error buzz
+                flashScreen('error');
+                sounds.error();
+            }
+        }
+
+        function clearInput() {
+            if (isUnlocked || isProcessing || currentInput.length === 0) return;
+            currentInput = "";
+            updateDisplay();
+            sounds.clear();
+        }
+
+        function flashScreen(type) {
+            displayEl.classList.add(type);
+            setTimeout(() => {
+                displayEl.classList.remove(type);
+            }, 500);
+        }
+
+        function evaluateGuess(guess, secret) {
+            let bulls = 0; // Correct digit, correct position
+            let cows = 0;  // Correct digit, wrong position
+            
+            let guessArr = guess.split('');
+            let secretArr = secret.split('');
+            
+            let guessUsed = Array(CODE_LENGTH).fill(false);
+            let secretUsed = Array(CODE_LENGTH).fill(false);
+
+            // First pass: Find Bulls (Green)
+            for (let i = 0; i < CODE_LENGTH; i++) {
+                if (guessArr[i] === secretArr[i]) {
+                    bulls++;
+                    guessUsed[i] = true;
+                    secretUsed[i] = true;
+                }
+            }
+
+            // Second pass: Find Cows (Yellow)
+            for (let i = 0; i < CODE_LENGTH; i++) {
+                if (!guessUsed[i]) {
+                    for (let j = 0; j < CODE_LENGTH; j++) {
+                        if (!secretUsed[j] && guessArr[i] === secretArr[j]) {
+                            cows++;
+                            secretUsed[j] = true;
+                            break; // Move to next guess digit
+                        }
+                    }
+                }
+            }
+
+            return { bulls, cows };
+        }
+
+        function createLogEntry(guess, feedback) {
+            const entry = document.createElement('div');
+            entry.className = "bg-slate-800 p-3 rounded-lg border border-slate-600 flex justify-between items-center animate-[fadeIn_0.3s_ease-out]";
+            
+            const numSpan = document.createElement('span');
+            numSpan.className = "font-mono text-xl tracking-widest text-cyan-400 drop-shadow-[0_0_2px_rgba(6,182,212,0.8)]";
+            numSpan.textContent = guess;
+
+            const pegContainer = document.createElement('div');
+            pegContainer.className = "flex gap-1.5 p-1.5 bg-slate-900 rounded-md border border-slate-700";
+
+            // Add pegs: Bulls (Green), then Cows (Yellow), then Empty (Outline)
+            let totalPegsAdded = 0;
+            for(let i=0; i<feedback.bulls; i++) {
+                pegContainer.innerHTML += `<div class="peg bull"></div>`;
+                totalPegsAdded++;
+            }
+            for(let i=0; i<feedback.cows; i++) {
+                pegContainer.innerHTML += `<div class="peg cow"></div>`;
+                totalPegsAdded++;
+            }
+            while(totalPegsAdded < CODE_LENGTH) {
+                pegContainer.innerHTML += `<div class="peg"></div>`;
+                totalPegsAdded++;
+            }
+
+            entry.appendChild(numSpan);
+            entry.appendChild(pegContainer);
+            return entry;
+        }
+
+        function submitGuess() {
+            if (isUnlocked || isProcessing) return;
+            
+            if (currentInput.length !== CODE_LENGTH) {
+                flashScreen('error');
+                sounds.error();
+                return;
+            }
+
+            isProcessing = true;
+            attempts++;
+            attemptCountEl.textContent = `Attempts: ${attempts}`;
+            
+            if (emptyLogMsg) {
+                emptyLogMsg.style.display = 'none';
+            }
+
+            const feedback = evaluateGuess(currentInput, secretCode);
+            
+            // Add to log
+            const logEntry = createLogEntry(currentInput, feedback);
+            logContainer.insertBefore(logEntry, logContainer.firstChild);
+
+            if (feedback.bulls === CODE_LENGTH) {
+                // WIN!
+                displayEl.textContent = "OPEN";
+                flashScreen('success');
+                sounds.success();
+                isUnlocked = true;
+                
+                setTimeout(() => {
+                    safeBody.classList.add('safe-open');
+                    sounds.unlock();
+                    setTimeout(() => showMessage("Unlocked!", `Incredible! You cracked the safe in ${attempts} attempts.`, "win"), 1000);
+                }, 800);
+
+            } else {
+                // Incorrect
+                flashScreen('error');
+                sounds.error();
+                currentInput = "";
+                setTimeout(() => {
+                    updateDisplay();
+                    isProcessing = false;
+                }, 400);
+            }
+        }
+
+        function resetGame() {
+            secretCode = generateCode();
+            currentInput = "";
+            attempts = 0;
+            isUnlocked = false;
+            isProcessing = false;
+            
+            updateDisplay();
+            attemptCountEl.textContent = `Attempts: 0`;
+            logContainer.innerHTML = '';
+            logContainer.appendChild(emptyLogMsg);
+            emptyLogMsg.style.display = 'block';
+            
+            safeBody.classList.remove('safe-open');
+            displayEl.classList.remove('success', 'error');
+            
+            sounds.click();
+            // console.log("Cheat Code:", secretCode); // Uncomment for debugging
+        }
+
+        // --- Modals UI ---
+        const instModal = document.getElementById('instructionsModal');
+        const msgModal = document.getElementById('msgModal');
+        
+        function showInstructions() {
+            instModal.classList.remove('hidden');
+            // Small delay to allow transition (if we had opacity transition classes properly set)
+        }
+        
+        function hideInstructions() {
+            instModal.classList.add('hidden');
+            initAudio(); // Good time to init audio context since user interacted
+        }
+
+        function showMessage(title, desc, type) {
+            document.getElementById('msgTitle').textContent = title;
+            document.getElementById('msgDesc').textContent = desc;
+            const icon = document.getElementById('msgIcon');
+            
+            if(type === 'win') {
+                document.getElementById('msgTitle').className = "text-2xl font-bold mb-2 text-yellow-400";
+                icon.innerHTML = `<div class="text-6xl mb-2 animate-bounce">🏆</div>`;
+            } else {
+                document.getElementById('msgTitle').className = "text-2xl font-bold mb-2 text-white";
+                icon.innerHTML = ``;
+            }
+            
+            msgModal.classList.remove('hidden');
+        }
+
+        function closeMessage() {
+            msgModal.classList.add('hidden');
+            if(isUnlocked) {
+                // Offer to play again? We just close modal, user can click Reset System
+            }
+        }
+
+        // --- Keyboard Support for Laptop ---
+        document.addEventListener('keydown', (e) => {
+            if (instModal.classList.contains('hidden') === false || msgModal.classList.contains('hidden') === false) {
+                if(e.key === 'Escape' || e.key === 'Enter') {
+                    hideInstructions();
+                    closeMessage();
+                }
+                return;
+            }
+
+            if (e.key >= '0' && e.key <= '9') {
+                pressKey(e.key);
+                animateButton(e.key);
+            } else if (e.key === 'Backspace' || e.key === 'Delete' || e.key.toLowerCase() === 'x') {
+                clearInput();
+                animateButton('clear');
+            } else if (e.key === 'Enter') {
+                submitGuess();
+                animateButton('enter');
+            }
+        });
+
+        // Visual feedback for physical keyboard presses
+        function animateButton(key) {
+            let btnElements = document.querySelectorAll('.btn-3d');
+            let targetBtn = null;
+            
+            if (key === 'clear') {
+                targetBtn = document.querySelector('.btn-red');
+            } else if (key === 'enter') {
+                targetBtn = document.querySelector('.btn-green');
+            } else {
+                // Find numeric button
+                btnElements.forEach(btn => {
+                    if(btn.textContent === key) targetBtn = btn;
+                });
+            }
+
+            if (targetBtn) {
+                targetBtn.classList.add('pressed');
+                setTimeout(() => targetBtn.classList.remove('pressed'), 150);
+            }
+        }
+
+        // Initialize Game
+        window.onload = () => {
+            // Show instructions on first load
+            // secretCode = generateCode(); // done in resetGame
+            resetGame();
+        };
+
+        // Added keyframes for fade in via JS injected styles for logs
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes fadeIn {
+                from { opacity: 0; transform: translateY(-10px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+        `;
+        document.head.appendChild(style);
+
+    </script>
+</body>
+</html>
